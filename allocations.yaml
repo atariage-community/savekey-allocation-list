@@ -993,3 +993,12 @@ allocations:
     pages:
       start: 0x180
       end: 0x1FF
+
+  - title: "MoonGloW"
+    developer: "Scorp.ius"
+    platform: "Atari 2600"
+    kind: game
+    status: reserved
+    pages:
+      start: 0x06D
+      end: 0x06D
