@@ -958,6 +958,15 @@ allocations:
     verified: "2026-09-03"
     notes: "WIP binary released 2026/09/02"
 
+  - title: "Thing on a Spring"
+    developer: "Matthias Lüdtke"
+    platform: "Atari 7800"
+    kind: game
+    status: reserved
+    pages:
+      start: 0x06D
+      end: 0x06E
+
   - title: "Get Lost"
     developer: "John K. Harvey"
     platform: "Atari 7800"
