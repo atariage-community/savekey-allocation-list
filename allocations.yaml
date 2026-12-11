@@ -958,6 +958,18 @@ allocations:
     verified: "2026-09-03"
     notes: "WIP binary released 2026/09/02"
 
+  - title: "ChessElf"
+    developer: "Andrew Davie"
+    platform: "Atari 2600"
+    kind: game
+    status: reserved
+    pages:
+      start: 0x6D
+      end: 0x6D
+    urls:
+      - "https://woodgrain.taswegian.com/index.php?board=51.0"
+    notes: "Reserved 2026/12/12"
+
   - title: "Get Lost"
     developer: "John K. Harvey"
     platform: "Atari 7800"
