@@ -13,12 +13,11 @@ def command(*args):
     return subprocess.check_output(args, encoding="utf-8", timeout=60)
 
 
-def occupied_pages(source, total_pages):
+def allocation_ranges(source, total_pages):
     data = yaml.safe_load(source)
     if not isinstance(data, dict) or not isinstance(data.get("allocations"), list):
         raise ValueError("missing allocations list")
 
-    pages = set()
     for allocation in data["allocations"]:
         try:
             start = allocation["pages"]["start"]
@@ -27,8 +26,11 @@ def occupied_pages(source, total_pages):
             raise ValueError("missing page range") from error
         if type(start) is not int or type(end) is not int or not 0 <= start <= end < total_pages:
             raise ValueError("invalid page range")
-        pages.update(range(start, end + 1))
-    return pages
+        yield allocation, range(start, end + 1)
+
+
+def occupied_pages(source, total_pages):
+    return {page for _, pages in allocation_ranges(source, total_pages) for page in pages}
 
 
 def page_ranges(pages):
@@ -54,24 +56,30 @@ def collect_claims(total_pages, confirmed):
         command("git", "fetch", "--no-tags", "--no-write-fetch-head", "origin", *heads)
 
     @cache
-    def pages_at(ref):
+    def allocations_at(ref):
         if not command("git", "ls-tree", ref, "--", "allocations.yaml"):
-            return set()
-        return occupied_pages(command("git", "show", f"{ref}:allocations.yaml"), total_pages)
+            return ()
+        return tuple(allocation_ranges(command("git", "show", f"{ref}:allocations.yaml"), total_pages))
 
     claims = []
     for pull in pulls:
         number = pull["number"]
         head = pull["head"]["sha"]
         base = command("git", "merge-base", "HEAD", head).strip()
-        base_pages = pages_at(base)
+        unavailable = confirmed | {page for _, pages in allocations_at(base) for page in pages}
         try:
-            head_pages = pages_at(head)
+            proposed = allocations_at(head)
         except (ValueError, yaml.YAMLError):
             print(f"Skipping PR #{number}: invalid allocations.yaml", file=sys.stderr)
             continue
-        for pages in page_ranges(head_pages - base_pages - confirmed):
-            claims.append({"pullNumber": number, "pages": pages})
+        for allocation, requested in proposed:
+            for pages in page_ranges(set(requested) - unavailable):
+                metadata = {
+                    key: value.strip()
+                    for key, value in allocation.items()
+                    if key in ("title", "developer", "platform") and isinstance(value, str) and value.strip()
+                }
+                claims.append({"pullNumber": number, "pages": pages, **metadata})
     return claims
 
 

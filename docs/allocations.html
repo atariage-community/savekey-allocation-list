@@ -1058,6 +1058,7 @@ function getPendingAllocations(item, confirmed, totalPages) {
       !Number.isInteger(start) || !Number.isInteger(end) || start < 0 || start > end || end >= totalPages) {
     throw new Error("Invalid pending reservation");
   }
+  const { title, developer, platform } = item;
   const claims = [];
   for (let page = start; page <= end; page++) {
     if (confirmed.has(page)) continue;
@@ -1066,7 +1067,9 @@ function getPendingAllocations(item, confirmed, totalPages) {
       previous.pages.end = page;
     } else {
       claims.push({
-        title: `Pending reservation (PR #${pullNumber})`,
+        title: (typeof title === "string" && title.trim()) || "Pending reservation",
+        developer: typeof developer === "string" ? developer.trim() : "",
+        platform: typeof platform === "string" ? platform.trim() : "",
         kind: "pending",
         status: "pending",
         pages: { start: page, end: page },
@@ -1415,12 +1418,24 @@ function filterAllocations() {
       const notesMatch = item.notes.toLowerCase().includes(query);
       const sourceMatch = item.urls.some(url => url.toLowerCase().includes(query)) ||
               item.verified.toLowerCase().includes(query);
+            const pullMatch = item.kind === "pending" && `pr #${item.pullNumber}`.includes(query);
 
-      return pageHexMatch || titleMatch || devMatch || addrMatch || notesMatch || sourceMatch;
+            return pageHexMatch || titleMatch || devMatch || addrMatch || notesMatch || sourceMatch || pullMatch;
     }
 
     return true;
   });
+}
+
+function renderSourceMetadata(item) {
+  const links = item.kind === "pending" && Number.isInteger(item.pullNumber)
+    ? `<a href="https://github.com/${GITHUB_REPO}/pull/${item.pullNumber}">PR #${item.pullNumber}</a>`
+    : item.urls.map((url, index) => {
+      const label = item.urls.length > 1 ? `Source ${index + 1}` : "Source";
+      return `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${label}</a>`;
+    }).join("");
+  const verified = item.verified ? `<span>Verified ${escapeHtml(item.verified)}</span>` : "";
+  return links || verified ? `<div class="source-text">${links}${verified}</div>` : "";
 }
 
 /**
@@ -1452,18 +1467,6 @@ function renderTable() {
     else if (item.kind === "utility") tagClass = "tag-utility";
     else if (isFree || isPending) tagClass = "tag-free";
 
-    const title = isPending
-      ? `<a href="https://github.com/${GITHUB_REPO}/pull/${item.pullNumber}">${item.title}</a>`
-      : item.title;
-
-    const sourceLinks = item.urls.map((url, index) => {
-      const label = item.urls.length > 1 ? `Source ${index + 1}` : "Source";
-      return `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${label}</a>`;
-    }).join("");
-    const sourceMetadata = sourceLinks || item.verified
-      ? `<div class="source-text">${sourceLinks}${item.verified ? `<span>Verified ${escapeHtml(item.verified)}</span>` : ""}</div>`
-      : "";
-
     return `
       <tr 
         id="row-${item.id}" 
@@ -1478,13 +1481,13 @@ function renderTable() {
         <td class="code-cell address-range">${item.addressRange}</td>
         <td class="code-cell" style="color:var(--text-secondary);">${item.byteCount} B</td>
         <td><span class="tag ${tagClass}">${item.kind}</span></td>
-        <td style="color:var(--text-secondary); font-size:0.8rem;">${isPending ? "&mdash;" : item.platform}</td>
+        <td style="color:var(--text-secondary); font-size:0.8rem;">${isPending && !item.platformSpecified ? "&mdash;" : escapeHtml(item.platform)}</td>
         <td class="title-cell">
-          ${title}
-          ${sourceMetadata}
+          ${escapeHtml(item.title)}
+          ${renderSourceMetadata(item)}
           ${item.notes ? `<div class="note-text">Note: ${item.notes}</div>` : ''}
         </td>
-        <td class="developer-cell">${item.developer || '&mdash;'}</td>
+        <td class="developer-cell">${escapeHtml(item.developer) || '&mdash;'}</td>
       </tr>
     `;
   }).join("");
