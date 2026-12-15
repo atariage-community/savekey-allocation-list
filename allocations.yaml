@@ -964,8 +964,8 @@ allocations:
     kind: game
     status: reserved
     pages:
-      start: 0x06D
-      end: 0x06E
+      start: 0x06F
+      end: 0x070
 
   - title: "Get Lost"
     developer: "John K. Harvey"
