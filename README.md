@@ -98,10 +98,11 @@ GitHub Actions validates every pull request. Local validation is optional, but
 it can catch invalid or overlapping ranges before you push.
 
 The allocation map marks otherwise unassigned pages requested in open pull
-requests as **Pending PR** and links to the requests. The helper refreshes those
-claims when opened and excludes them from its suggestions. If GitHub cannot be
-reached, check [open pull requests](https://github.com/atariage-community/savekey-allocation-list/pulls?q=is%3Apr+is%3Aopen+base%3Amain)
-manually before choosing a slot.
+requests as **Pending PR** and links to the requests. The helper uses the latest
+published snapshot to exclude those pages from suggestions. New claims can take
+a few minutes to appear. If the snapshot is unavailable or more than two hours
+old, the helper does not suggest a slot. Check [open pull requests](https://github.com/atariage-community/savekey-allocation-list/pulls?q=is%3Apr+is%3Aopen+base%3Amain)
+manually in that case.
 
 A suggestion does not hold a slot. Open your pull request promptly; a claim is
 pending while its pull request is open and confirmed only after merge. If two
@@ -191,6 +192,19 @@ python tools/validate.py allocations.yaml
 
 `validate.py` checks the allocation data for problems such as invalid ranges and overlapping byte allocations.
 
+## Local preview
+
+To preview locally, use a full checkout of `main` and an authenticated GitHub
+CLI. From the repository root, with the Python requirements installed:
+
+```sh
+python tools/pending_reservations.py docs/pending-reservations.json
+python -m http.server 8000 --bind 127.0.0.1
+```
+
+Open [the local allocation map](http://127.0.0.1:8000/docs/allocations.html).
+Rerun the first command to refresh the local snapshot; do not commit it.
+
 ## Repository structure
 
 The important parts of the repository are:
@@ -201,8 +215,10 @@ docs/
   allocations.html            # public web interface
 tools/
   validate.py                 # allocation validator
+  pending_reservations.py      # open-PR snapshot generator
 .github/workflows/
   validate.yml                # automatic validation for pull requests
+  pages.yml                    # snapshot generation and map deployment
 ```
 
 ## Project background
