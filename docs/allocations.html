@@ -681,7 +681,7 @@
       SaveKey contains 512 pages of 64 bytes each (32 KB total). Developers reserve memory slots spanning one or more pages; each cell in the map represents one page.
     </p>
     <p style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 16px;">
-      <output id="pending-status">Checking open pull requests&hellip;</output>
+      <output id="pending-status">Loading pending reservations&hellip;</output>
       <a href="https://github.com/atariage-community/savekey-allocation-list/pulls?q=is%3Apr+is%3Aopen+base%3Amain">Open pull requests</a>
     </p>
     <section class="visualizer-panel">
@@ -788,7 +788,7 @@
         A memory slot spans one or more 64-byte pages. A single-page slot is usually more than enough for a game; storing a high score often takes only a few bytes. Request more pages only if your game needs them.
       </p>
       <p style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 16px;">
-        Suggestions skip pages requested in open pull requests. A suggestion does not hold a slot; your request becomes pending when you open a pull request and takes effect when it is merged.
+        Suggestions skip pages in the latest published list of pending reservations. A suggestion does not hold a slot; your request takes effect when its pull request is merged.
         <a href="https://github.com/atariage-community/savekey-allocation-list/pulls?q=is%3Apr+is%3Aopen+base%3Amain" target="_blank" rel="noopener">Open pull requests</a>
       </p>
       
@@ -853,12 +853,10 @@
  */
 
 const GITHUB_REPO = "atariage-community/savekey-allocation-list";
-const GITHUB_API = `https://api.github.com/repos/${GITHUB_REPO}`;
-const GITHUB_RAW = `https://raw.githubusercontent.com/${GITHUB_REPO}`;
-const GITHUB_YAML_URL = `${GITHUB_RAW}/refs/heads/main/allocations.yaml`;
-const ALLOCATIONS_YAML_URL = ["localhost", "127.0.0.1"].includes(window.location.hostname)
-  ? "../allocations.yaml"
-  : GITHUB_YAML_URL;
+const GITHUB_YAML_URL = `https://raw.githubusercontent.com/${GITHUB_REPO}/refs/heads/main/allocations.yaml`;
+const LOCAL_PREVIEW = ["localhost", "127.0.0.1"].includes(window.location.hostname);
+const ALLOCATIONS_YAML_URL = LOCAL_PREVIEW ? "../allocations.yaml" : "./allocations.yaml";
+const PENDING_MAX_AGE_MS = 2 * 60 * 60 * 1000;
 const DEFAULT_PAGE_SIZE = 64;
 const DEFAULT_TOTAL_PAGES = 512;
 const GRID_COLUMNS = 32;
@@ -1029,14 +1027,14 @@ function processAllocations(rawYaml, pendingAllocations = []) {
   return processed;
 }
 
-async function fetchRegistryData(url, signal, cache = "no-cache") {
-  const response = await fetch(url, { cache, signal });
+async function fetchRegistryData(url, signal) {
+  const response = await fetch(url, { cache: "no-cache", signal });
   if (!response.ok) throw new Error(`HTTP ${response.status}: ${url}`);
   return response;
 }
 
-async function loadRegistryYaml(url, signal, cache) {
-  const response = await fetchRegistryData(url, signal, cache);
+async function loadRegistryYaml(url, signal) {
+  const response = await fetchRegistryData(url, signal);
   return jsyaml.load(await response.text());
 }
 
@@ -1053,12 +1051,16 @@ function getOccupiedPages(data, totalPages) {
   return pages;
 }
 
-function getPendingAllocations(pullNumber, base, head, confirmed, totalPages) {
-  const basePages = getOccupiedPages(base, totalPages);
-  const headPages = getOccupiedPages(head, totalPages);
+function getPendingAllocations(item, confirmed, totalPages) {
+  const pullNumber = item?.pullNumber;
+  const { start, end } = item?.pages || {};
+  if (!Number.isInteger(pullNumber) || pullNumber < 1 ||
+      !Number.isInteger(start) || !Number.isInteger(end) || start < 0 || start > end || end >= totalPages) {
+    throw new Error("Invalid pending reservation");
+  }
   const claims = [];
-  for (let page = 0; page < totalPages; page++) {
-    if (!headPages.has(page) || basePages.has(page) || confirmed.has(page)) continue;
+  for (let page = start; page <= end; page++) {
+    if (confirmed.has(page)) continue;
     const previous = claims[claims.length - 1];
     if (previous?.pages.end === page - 1) {
       previous.pages.end = page;
@@ -1077,40 +1079,19 @@ function getPendingAllocations(pullNumber, base, head, confirmed, totalPages) {
 
 async function loadPendingAllocations() {
   const signal = AbortSignal.timeout(15000);
-  const pulls = [];
-  for (let page = 1; ; page++) {
-    const response = await fetchRegistryData(`${GITHUB_API}/pulls?state=open&base=main&per_page=100&page=${page}`, signal);
-    const batch = await response.json();
-    pulls.push(...batch);
-    if (batch.length < 100) break;
-  }
-
-  const snapshots = new Map();
-  function loadSnapshot(sha) {
-    if (!/^[a-f0-9]{40}$/.test(sha)) throw new Error("Invalid registry commit SHA");
-    if (!snapshots.has(sha)) {
-      snapshots.set(sha, loadRegistryYaml(`${GITHUB_RAW}/${sha}/allocations.yaml`, signal, "default"));
-    }
-    return snapshots.get(sha);
-  }
-
-  const [confirmed, pullSnapshots] = await Promise.all([
+  const [confirmed, response] = await Promise.all([
     loadRegistryYaml(ALLOCATIONS_YAML_URL, signal),
-    Promise.all(pulls.map(async pull => {
-      const owner = encodeURIComponent(pull.head.label.split(":")[0]);
-      const response = await fetchRegistryData(`${GITHUB_API}/compare/main...${owner}:${pull.head.sha}?per_page=1`, signal);
-      const comparison = await response.json();
-      const [base, head] = await Promise.all([
-        loadSnapshot(comparison.merge_base_commit.sha),
-        loadSnapshot(pull.head.sha)
-      ]);
-      return { number: pull.number, base, head };
-    }))
+    fetchRegistryData("./pending-reservations.json", signal)
   ]);
+  const snapshot = await response.json();
+  const age = Date.now() - Date.parse(snapshot?.generatedAt);
+  if (!Array.isArray(snapshot?.claims) || !Number.isFinite(age) || age > PENDING_MAX_AGE_MS) {
+    throw new Error("Pending reservation snapshot is missing, invalid, or out of date");
+  }
 
   const totalPages = confirmed.total_pages || DEFAULT_TOTAL_PAGES;
   const confirmedPages = getOccupiedPages(confirmed, totalPages);
-  const claims = pullSnapshots.flatMap(pull => getPendingAllocations(pull.number, pull.base, pull.head, confirmedPages, totalPages));
+  const claims = snapshot.claims.flatMap(item => getPendingAllocations(item, confirmedPages, totalPages));
   return { confirmed, claims };
 }
 
@@ -1127,7 +1108,7 @@ function refreshPendingAllocations() {
 
   const status = document.getElementById("pending-status");
   pendingStatus = "loading";
-  status.textContent = "Checking open pull requests...";
+  status.textContent = "Loading pending reservations...";
   renderStats();
   updateModalYaml();
 
@@ -1139,9 +1120,9 @@ function refreshPendingAllocations() {
     const label = count === 1 ? "pending PR" : "pending PRs";
     status.textContent = count ? `${count} ${label} for unassigned pages.` : "No pending requests for unassigned pages.";
   }).catch(error => {
-    console.warn("Unable to check open pull requests:", error);
+    console.warn("Unable to load pending reservations:", error);
     pendingStatus = "unavailable";
-    status.textContent = "Could not check open pull requests. The map shows confirmed allocations only.";
+    status.textContent = "Pending reservation data is unavailable or out of date. The map shows confirmed allocations only.";
     renderRegistry();
   }).finally(() => {
     pendingRefresh = null;
@@ -1160,7 +1141,10 @@ async function initApp() {
   const errorBanner = document.getElementById("error-banner");
 
   try {
-    registryMetadata = await loadRegistryYaml(ALLOCATIONS_YAML_URL);
+    registryMetadata = await loadRegistryYaml(ALLOCATIONS_YAML_URL).catch(error => {
+      if (LOCAL_PREVIEW) throw error;
+      return loadRegistryYaml(GITHUB_YAML_URL);
+    });
     renderRegistry();
 
     loadingEl.style.display = "none";
@@ -1561,7 +1545,7 @@ function updateModalYaml() {
     slotInput.dataset.end = "";
     document.getElementById("copy-yaml-button").disabled = true;
     document.getElementById("modal-yaml-preview").textContent = pendingStatus === "loading"
-      ? "Checking open pull requests..."
+      ? "Loading pending reservations..."
       : "Could not verify available slots. Reopen this helper to retry, or check open pull requests on GitHub.";
     return;
   }
