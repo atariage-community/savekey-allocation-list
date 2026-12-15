@@ -966,7 +966,7 @@ allocations:
     pages:
       start: 0x06D
       end: 0x06D
-    
+
   - title: "Vault Defense"
     developer: "Brian Prescott"
     platform: "Atari 2600"
@@ -975,7 +975,16 @@ allocations:
     pages:
       start: 0x06E
       end: 0x06E
-    notes: "Game in development. Updated to 0x6E on 2026/12/15 by request." 
+    notes: "Game in development. Updated to 0x6E on 2026/12/15 by request."
+
+  - title: "Thing on a Spring"
+    developer: "Matthias Lüdtke"
+    platform: "Atari 7800"
+    kind: game
+    status: reserved
+    pages:
+      start: 0x06F
+      end: 0x070
 
   - title: "ChessElf"
     developer: "Andrew Davie"
