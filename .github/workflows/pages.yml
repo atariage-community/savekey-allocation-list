@@ -1,9 +1,9 @@
 name: Publish allocation map
 
 on:
-  pull_request_target:
-    branches: [main]
-    types: [opened, reopened, synchronize, edited, closed]
+  workflow_run:
+    workflows: [Validate allocation list]
+    types: [completed]
   push:
     branches: [main]
   schedule:
@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   build:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && (github.event_name != 'workflow_run' || github.event.workflow_run.event == 'pull_request')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

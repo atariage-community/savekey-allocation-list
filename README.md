@@ -192,13 +192,7 @@ python tools/validate.py allocations.yaml
 
 `validate.py` checks the allocation data for problems such as invalid ranges and overlapping byte allocations.
 
-## Publishing the allocation map
-
-In **Settings > Pages**, set **Source** to **GitHub Actions**. Once the workflow
-is on `main`, run **Publish allocation map** from the **Actions** tab to publish
-the first snapshot. Subsequent pushes to `main`, changes to pull requests against
-`main`, and a twice-hourly schedule refresh the site. The browser reads the
-snapshot from GitHub Pages and does not call the GitHub API.
+## Local preview
 
 To preview locally, use a full checkout of `main` and an authenticated GitHub
 CLI. From the repository root, with the Python requirements installed:
