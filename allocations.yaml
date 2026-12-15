@@ -979,6 +979,16 @@ allocations:
       - "https://woodgrain.taswegian.com/index.php?board=51.0"
     notes: "Reserved 2026/12/12 as 0x6D. Updated to 0x71 2026/12/15 by request."
 
+  - title: "ALIEN SPAWN"
+    developer: "Thomas Rogers (Analog to AI Games)"
+    platform: "Atari 2600"
+    kind: game
+    status: reserved
+    pages:
+      start: 0x072
+      end: 0x073
+    notes: "High scores: two difficulty tables of ten (initials + 6-digit score)"
+
   - title: "Get Lost"
     developer: "John K. Harvey"
     platform: "Atari 7800"
