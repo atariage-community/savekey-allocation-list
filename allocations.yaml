@@ -964,8 +964,8 @@ allocations:
     kind: game
     status: reserved
     pages:
-      start: 0x06D
-      end: 0x06D
+      start: 0x06E
+      end: 0x06E
     notes: "Game in development." 
     
   - title: "Get Lost"
