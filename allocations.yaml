@@ -966,6 +966,16 @@ allocations:
     pages:
       start: 0x06D
       end: 0x06D
+    
+  - title: "Vault Defense"
+    developer: "Brian Prescott"
+    platform: "Atari 2600"
+    kind: game
+    status: reserved
+    pages:
+      start: 0x06E
+      end: 0x06E
+    notes: "Game in development. Updated to 0x6E on 2026/12/15 by request." 
 
   - title: "ChessElf"
     developer: "Andrew Davie"
