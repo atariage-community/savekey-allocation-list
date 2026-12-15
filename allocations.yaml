@@ -999,7 +999,7 @@ allocations:
       end: 0x07C
     urls:
       - "https://woodgrain.taswegian.com/index.php?board=52.0"
-    notes: "Slot reserved 2026/12/15"
+    notes: "Slot reserved 2026/12/15. Fixed."
 
   - title: "Scratchpad"
     kind: scratchpad
