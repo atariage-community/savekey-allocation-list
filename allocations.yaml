@@ -958,6 +958,15 @@ allocations:
     verified: "2026-09-03"
     notes: "WIP binary released 2026/09/02"
 
+  - title: "MoonGloW"
+    developer: "Scorp.ius"
+    platform: "Atari 2600"
+    kind: game
+    status: reserved
+    pages:
+      start: 0x06D
+      end: 0x06D
+    
   - title: "Vault Defense"
     developer: "Brian Prescott"
     platform: "Atari 2600"
@@ -966,8 +975,30 @@ allocations:
     pages:
       start: 0x06E
       end: 0x06E
-    notes: "Game in development." 
-    
+    notes: "Game in development. Updated to 0x6E on 2026/12/15 by request." 
+
+  - title: "ChessElf"
+    developer: "Andrew Davie"
+    platform: "Atari 2600"
+    kind: game
+    status: reserved
+    pages:
+      start: 0x71
+      end: 0x71
+    urls:
+      - "https://woodgrain.taswegian.com/index.php?board=51.0"
+    notes: "Reserved 2026/12/12 as 0x6D. Updated to 0x71 2026/12/15 by request."
+
+  - title: "ALIEN SPAWN"
+    developer: "Thomas Rogers (Analog to AI Games)"
+    platform: "Atari 2600"
+    kind: game
+    status: reserved
+    pages:
+      start: 0x072
+      end: 0x073
+    notes: "High scores: two difficulty tables of ten (initials + 6-digit score)"
+
   - title: "Get Lost"
     developer: "John K. Harvey"
     platform: "Atari 7800"
@@ -977,6 +1008,18 @@ allocations:
       start: 0x078
       end: 0x07B
     notes: "Slot reserved August 08,2025.  Game in development."
+
+  - title: "BackgammonElf"
+    developer: "Andrew Davie"
+    platform: "Atari 2600"
+    kind: game
+    status: reserved
+    pages:
+      start: 0x07C
+      end: 0x07C
+    urls:
+      - "https://woodgrain.taswegian.com/index.php?board=52.0"
+    notes: "Slot reserved 2026/12/15. Fixed."
 
   - title: "Scratchpad"
     kind: scratchpad
