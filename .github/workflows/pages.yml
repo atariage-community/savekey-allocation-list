@@ -13,7 +13,10 @@ on:
 permissions: {}
 
 concurrency:
-  group: allocation-pages
+  group: >-
+    ${{ (github.ref == 'refs/heads/main' &&
+         (github.event_name != 'workflow_run' || github.event.workflow_run.event == 'pull_request'))
+        && 'allocation-pages' || format('allocation-pages-skip-{0}', github.run_id) }}
   cancel-in-progress: false
 
 jobs:
