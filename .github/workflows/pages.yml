@@ -1,0 +1,61 @@
+name: Publish allocation map
+
+on:
+  workflow_run:
+    workflows: [Validate allocation list]
+    types: [completed]
+  push:
+    branches: [main]
+  schedule:
+    - cron: '13,43 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: allocation-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main' && (github.event_name != 'workflow_run' || github.event.workflow_run.event == 'pull_request')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+      - run: python -m pip install -r requirements.txt
+      - name: Build allocation map and pending snapshot
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          python tools/validate.py allocations.yaml
+          cp -R docs "$RUNNER_TEMP/registry-site"
+          cp allocations.yaml "$RUNNER_TEMP/registry-site/allocations.yaml"
+          python tools/pending_reservations.py "$RUNNER_TEMP/registry-site/pending-reservations.json"
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: ${{ runner.temp }}/registry-site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
