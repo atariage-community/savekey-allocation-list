@@ -853,7 +853,6 @@
  */
 
 const GITHUB_REPO = "atariage-community/savekey-allocation-list";
-const GITHUB_YAML_URL = `https://raw.githubusercontent.com/${GITHUB_REPO}/refs/heads/main/allocations.yaml`;
 const LOCAL_PREVIEW = ["localhost", "127.0.0.1"].includes(window.location.hostname);
 const ALLOCATIONS_YAML_URL = LOCAL_PREVIEW ? "../allocations.yaml" : "./allocations.yaml";
 const PENDING_MAX_AGE_MS = 2 * 60 * 60 * 1000;
@@ -1144,10 +1143,7 @@ async function initApp() {
   const errorBanner = document.getElementById("error-banner");
 
   try {
-    registryMetadata = await loadRegistryYaml(ALLOCATIONS_YAML_URL).catch(error => {
-      if (LOCAL_PREVIEW) throw error;
-      return loadRegistryYaml(GITHUB_YAML_URL);
-    });
+    registryMetadata = await loadRegistryYaml(ALLOCATIONS_YAML_URL);
     renderRegistry();
 
     loadingEl.style.display = "none";

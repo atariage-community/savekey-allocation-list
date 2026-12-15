@@ -10,7 +10,7 @@ SaveKey/AtariVox memory slots without conflicting with existing allocations.
 
 - [Browse the visual allocation map](https://atariage-community.github.io/savekey-allocation-list/allocations.html)
 - [Reserve Memory Slot](https://atariage-community.github.io/savekey-allocation-list/allocations.html?pg=helper)
-- [View the canonical allocation data](allocations.yaml)
+- [View the canonical allocation data](https://atariage-community.github.io/savekey-allocation-list/allocations.yaml)
 - [Request or change an allocation](#requesting-or-changing-an-allocation)
 
 ## What is a SaveKey?
