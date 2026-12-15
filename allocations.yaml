@@ -977,6 +977,18 @@ allocations:
       end: 0x07B
     notes: "Slot reserved August 08,2025.  Game in development."
 
+  - title: "BackgammonElf"
+    developer: "Andrew Davie"
+    platform: "Atari 2600"
+    kind: game
+    status: reserved
+    pages:
+      start: 0x079
+      end: 0x079
+    urls:
+      - "https://woodgrain.taswegian.com/index.php?board=52.0"
+    notes: "Slot reserved 2026/12/15"
+
   - title: "Scratchpad"
     kind: scratchpad
     status: allocated
