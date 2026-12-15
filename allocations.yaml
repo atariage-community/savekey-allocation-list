@@ -958,6 +958,15 @@ allocations:
     verified: "2026-09-03"
     notes: "WIP binary released 2026/09/02"
 
+  - title: "MoonGloW"
+    developer: "Scorp.ius"
+    platform: "Atari 2600"
+    kind: game
+    status: reserved
+    pages:
+      start: 0x06D
+      end: 0x06D
+
   - title: "Get Lost"
     developer: "John K. Harvey"
     platform: "Atari 7800"
