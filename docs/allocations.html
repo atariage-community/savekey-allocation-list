@@ -28,6 +28,7 @@
       --color-abandoned: #6b1f2b;
       --color-scratchpad: #7a5c00;
       --color-utility: #005f43;
+      --color-pending: #575757;
       --color-free: #111722;
       --color-free-text: #64748b;
       --color-accent: #ff4757;
@@ -39,6 +40,7 @@
       --rim-abandoned: #ff4757;
       --rim-scratchpad: #ffd166;
       --rim-utility: #00ff9f;
+      --rim-pending: #bfbfbf;
       --rim-free: #2b384e;
 
       --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
@@ -678,6 +680,10 @@
     <p style="font-size: 0.95rem; color: var(--text-secondary); margin-bottom: 16px;">
       SaveKey contains 512 pages of 64 bytes each (32 KB total). Developers reserve memory slots spanning one or more pages; each cell in the map represents one page.
     </p>
+    <p style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 16px;">
+      <output id="pending-status">Checking open pull requests&hellip;</output>
+      <a href="https://github.com/atariage-community/savekey-allocation-list/pulls?q=is%3Apr+is%3Aopen+base%3Amain">Open pull requests</a>
+    </p>
     <section class="visualizer-panel">
       <div class="visualizer-header">
         <div class="visualizer-title">512-Page EEPROM Visual Map ($000 &ndash; $1FF)</div>
@@ -699,6 +705,9 @@
           </div>
           <div class="legend-item">
             <span class="legend-dot" style="background: var(--rim-scratchpad); border: 1px solid #fff;"></span> Scratchpad
+          </div>
+          <div class="legend-item">
+            <span class="legend-dot" style="background: var(--rim-pending); border: 1px solid #fff;"></span> Pending PR
           </div>
           <div class="legend-item">
             <span class="legend-dot" style="background: var(--color-free); border: 1px solid var(--rim-free);"></span> Unallocated
@@ -733,6 +742,7 @@
           <option value="utility">Utility</option>
           <option value="system">System</option>
           <option value="scratchpad">Scratchpad</option>
+          <option value="pending">Pending PRs</option>
           <option value="unallocated">Unallocated (Free)</option>
         </select>
         <select id="free-toggle" class="select-control" onchange="handleSearchFilterChange()">
@@ -778,7 +788,8 @@
         A memory slot spans one or more 64-byte pages. A single-page slot is usually more than enough for a game; storing a high score often takes only a few bytes. Request more pages only if your game needs them.
       </p>
       <p style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 16px;">
-        Fill in your game details to find an available slot and generate the YAML snippet for your reservation pull request. Your reservation takes effect when the pull request is merged.
+        Suggestions skip pages requested in open pull requests. A suggestion does not hold a slot; your request becomes pending when you open a pull request and takes effect when it is merged.
+        <a href="https://github.com/atariage-community/savekey-allocation-list/pulls?q=is%3Apr+is%3Aopen+base%3Amain" target="_blank" rel="noopener">Open pull requests</a>
       </p>
       
       <div class="form-group">
@@ -812,7 +823,7 @@
       </div>
 
       <label class="form-label">Generated YAML (Copy &amp; Append to allocations.yaml):</label>
-      <div class="yaml-preview" id="modal-yaml-preview"></div>
+      <div class="yaml-preview" id="modal-yaml-preview" aria-live="polite"></div>
 
       <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px;">
         <button id="copy-yaml-button" class="btn btn-secondary" onclick="copyYamlToClipboard()" disabled>Copy YAML</button>
@@ -841,7 +852,10 @@
  * Bold 2.5px perimeter borders with zero-gap block fusion and bidirectional group hover synchronization.
  */
 
-const GITHUB_YAML_URL = "https://raw.githubusercontent.com/atariage-community/savekey-allocation-list/refs/heads/main/allocations.yaml";
+const GITHUB_REPO = "atariage-community/savekey-allocation-list";
+const GITHUB_API = `https://api.github.com/repos/${GITHUB_REPO}`;
+const GITHUB_RAW = `https://raw.githubusercontent.com/${GITHUB_REPO}`;
+const GITHUB_YAML_URL = `${GITHUB_RAW}/refs/heads/main/allocations.yaml`;
 const ALLOCATIONS_YAML_URL = ["localhost", "127.0.0.1"].includes(window.location.hostname)
   ? "../allocations.yaml"
   : GITHUB_YAML_URL;
@@ -856,6 +870,8 @@ let registryMetadata = null;
 let allocationsReady = false;
 let unifiedAllocations = [];
 let pageToAllocMap = new Map(); // pageIndex (0..511) -> allocation objects
+let pendingStatus = "loading";
+let pendingRefresh = null;
 
 // Formatting helpers
 function toHex(val, padding = 2) {
@@ -905,12 +921,12 @@ function escapeHtml(value) {
 /**
  * Parses raw YAML and builds normalized list with synthesized unallocated gaps
  */
-function processAllocations(rawYaml) {
+function processAllocations(rawYaml, pendingAllocations = []) {
   const pageSize = rawYaml.page_size || DEFAULT_PAGE_SIZE;
   const totalPages = rawYaml.total_pages || DEFAULT_TOTAL_PAGES;
   const defaultPlatform = rawYaml.default_platform || "Atari 2600";
 
-  const rawAllocations = rawYaml.allocations || [];
+  const rawAllocations = [...(rawYaml.allocations || []), ...pendingAllocations];
   rawAllocations.sort((a, b) => {
     const pageDifference = a.pages.start - b.pages.start;
     if (pageDifference !== 0) return pageDifference;
@@ -955,6 +971,7 @@ function processAllocations(rawYaml) {
     const kind = item.kind || "game";
     processed.push({
       id: `alloc-${allocCounter++}`,
+      pullNumber: item.pullNumber,
       title: item.title,
       developer: item.developer || "",
       platform: item.platform || defaultPlatform,
@@ -1012,6 +1029,128 @@ function processAllocations(rawYaml) {
   return processed;
 }
 
+async function fetchRegistryData(url, signal, cache = "no-cache") {
+  const response = await fetch(url, { cache, signal });
+  if (!response.ok) throw new Error(`HTTP ${response.status}: ${url}`);
+  return response;
+}
+
+async function loadRegistryYaml(url, signal, cache) {
+  const response = await fetchRegistryData(url, signal, cache);
+  return jsyaml.load(await response.text());
+}
+
+function getOccupiedPages(data, totalPages) {
+  if (!Array.isArray(data?.allocations)) throw new Error("Missing allocations list");
+  const pages = new Set();
+  for (const item of data.allocations) {
+    const { start, end } = item?.pages || {};
+    if (!Number.isInteger(start) || !Number.isInteger(end) || start < 0 || start > end || end >= totalPages) {
+      throw new Error("Invalid allocation page range");
+    }
+    for (let page = start; page <= end; page++) pages.add(page);
+  }
+  return pages;
+}
+
+function getPendingAllocations(pullNumber, base, head, confirmed, totalPages) {
+  const basePages = getOccupiedPages(base, totalPages);
+  const headPages = getOccupiedPages(head, totalPages);
+  const claims = [];
+  for (let page = 0; page < totalPages; page++) {
+    if (!headPages.has(page) || basePages.has(page) || confirmed.has(page)) continue;
+    const previous = claims[claims.length - 1];
+    if (previous?.pages.end === page - 1) {
+      previous.pages.end = page;
+    } else {
+      claims.push({
+        title: `Pending reservation (PR #${pullNumber})`,
+        kind: "pending",
+        status: "pending",
+        pages: { start: page, end: page },
+        pullNumber
+      });
+    }
+  }
+  return claims;
+}
+
+async function loadPendingAllocations() {
+  const signal = AbortSignal.timeout(15000);
+  const pulls = [];
+  for (let page = 1; ; page++) {
+    const response = await fetchRegistryData(`${GITHUB_API}/pulls?state=open&base=main&per_page=100&page=${page}`, signal);
+    const batch = await response.json();
+    pulls.push(...batch);
+    if (batch.length < 100) break;
+  }
+
+  const snapshots = new Map();
+  function loadSnapshot(sha) {
+    if (!/^[a-f0-9]{40}$/.test(sha)) throw new Error("Invalid registry commit SHA");
+    if (!snapshots.has(sha)) {
+      snapshots.set(sha, loadRegistryYaml(`${GITHUB_RAW}/${sha}/allocations.yaml`, signal, "default"));
+    }
+    return snapshots.get(sha);
+  }
+
+  const [confirmed, pullSnapshots] = await Promise.all([
+    loadRegistryYaml(ALLOCATIONS_YAML_URL, signal),
+    Promise.all(pulls.map(async pull => {
+      const owner = encodeURIComponent(pull.head.label.split(":")[0]);
+      const response = await fetchRegistryData(`${GITHUB_API}/compare/main...${owner}:${pull.head.sha}?per_page=1`, signal);
+      const comparison = await response.json();
+      const [base, head] = await Promise.all([
+        loadSnapshot(comparison.merge_base_commit.sha),
+        loadSnapshot(pull.head.sha)
+      ]);
+      return { number: pull.number, base, head };
+    }))
+  ]);
+
+  const totalPages = confirmed.total_pages || DEFAULT_TOTAL_PAGES;
+  const confirmedPages = getOccupiedPages(confirmed, totalPages);
+  const claims = pullSnapshots.flatMap(pull => getPendingAllocations(pull.number, pull.base, pull.head, confirmedPages, totalPages));
+  return { confirmed, claims };
+}
+
+function renderRegistry(pendingAllocations = []) {
+  unifiedAllocations = processAllocations(registryMetadata, pendingAllocations);
+  renderStats();
+  renderMemoryVisualizer();
+  renderTable();
+  populateFooter();
+}
+
+function refreshPendingAllocations() {
+  if (pendingRefresh) return pendingRefresh;
+
+  const status = document.getElementById("pending-status");
+  pendingStatus = "loading";
+  status.textContent = "Checking open pull requests...";
+  renderStats();
+  updateModalYaml();
+
+  pendingRefresh = loadPendingAllocations().then(({ confirmed, claims }) => {
+    registryMetadata = confirmed;
+    pendingStatus = "ready";
+    renderRegistry(claims);
+    const count = new Set(claims.map(claim => claim.pullNumber)).size;
+    const label = count === 1 ? "pending PR" : "pending PRs";
+    status.textContent = count ? `${count} ${label} for unassigned pages.` : "No pending requests for unassigned pages.";
+  }).catch(error => {
+    console.warn("Unable to check open pull requests:", error);
+    pendingStatus = "unavailable";
+    status.textContent = "Could not check open pull requests. The map shows confirmed allocations only.";
+    renderRegistry();
+  }).finally(() => {
+    pendingRefresh = null;
+    updateModalYaml();
+  });
+
+  return pendingRefresh;
+}
+
 /**
  * Fetch and initialize application data
  */
@@ -1021,20 +1160,8 @@ async function initApp() {
   const errorBanner = document.getElementById("error-banner");
 
   try {
-    const response = await fetch(ALLOCATIONS_YAML_URL, { cache: "no-cache" });
-    if (!response.ok) {
-      throw new Error(`HTTP Error ${response.status}: Unable to fetch allocations.yaml`);
-    }
-    const yamlText = await response.text();
-    const parsedData = jsyaml.load(yamlText);
-
-    registryMetadata = parsedData;
-    unifiedAllocations = processAllocations(parsedData);
-
-    renderStats();
-    renderMemoryVisualizer();
-    renderTable();
-    populateFooter();
+    registryMetadata = await loadRegistryYaml(ALLOCATIONS_YAML_URL);
+    renderRegistry();
 
     loadingEl.style.display = "none";
     mainContentEl.style.display = "block";
@@ -1042,6 +1169,8 @@ async function initApp() {
     document.getElementById("reserve-memory-button").disabled = false;
     if (new URLSearchParams(window.location.search).get("pg") === "helper") {
       openReservationModal();
+    } else {
+      refreshPendingAllocations();
     }
   } catch (err) {
     console.error("Failed to load live YAML:", err);
@@ -1062,21 +1191,25 @@ function renderStats() {
   const pageSize = registryMetadata.page_size || DEFAULT_PAGE_SIZE;
 
   const allocatedPages = new Set();
+  const pendingPages = new Set();
   for (const item of unifiedAllocations) {
     if (item.kind !== "unallocated") {
+      const pages = item.kind === "pending" ? pendingPages : allocatedPages;
       for (let page = item.pages.start; page <= item.pages.end; page++) {
-        allocatedPages.add(page);
+        pages.add(page);
       }
     }
   }
 
   const allocatedPageCount = allocatedPages.size;
-  const freePages = totalPages - allocatedPageCount;
+  const freePages = totalPages - allocatedPageCount - pendingPages.size;
   const utilizationPct = ((allocatedPageCount / totalPages) * 100).toFixed(1);
 
   document.getElementById("stat-total-size").textContent = `${(totalPages * pageSize) / 1024} KB (${totalPages} pages)`;
   document.getElementById("stat-allocated-pages").textContent = `${allocatedPageCount} (${((allocatedPageCount * pageSize) / 1024).toFixed(1)} KB)`;
-  document.getElementById("stat-free-pages").textContent = `${freePages} (${((freePages * pageSize) / 1024).toFixed(1)} KB)`;
+  document.getElementById("stat-free-pages").textContent = pendingStatus === "ready"
+    ? `${freePages} (${((freePages * pageSize) / 1024).toFixed(1)} KB)`
+    : "-";
   document.getElementById("stat-utilization").textContent = `${utilizationPct}%`;
 }
 
@@ -1085,6 +1218,7 @@ function renderStats() {
  */
 function getItemBaseColor(item) {
   if (!item || item.kind === "unallocated") return "var(--color-free)";
+  if (item.kind === "pending") return "var(--color-pending)";
   if (item.kind === "system") return "var(--color-system)";
   if (item.kind === "scratchpad") return "var(--color-scratchpad)";
   if (item.kind === "utility") return "var(--color-utility)";
@@ -1098,6 +1232,7 @@ function getItemBaseColor(item) {
  */
 function getItemRimColor(item) {
   if (!item || item.kind === "unallocated") return "var(--rim-free)";
+  if (item.kind === "pending") return "var(--rim-pending)";
   if (item.kind === "system") return "var(--rim-system)";
   if (item.kind === "scratchpad") return "var(--rim-scratchpad)";
   if (item.kind === "utility") return "var(--rim-utility)";
@@ -1158,6 +1293,7 @@ function renderMemoryVisualizer() {
   gridEl.innerHTML = "";
   const totalPages = registryMetadata.total_pages || DEFAULT_TOTAL_PAGES;
   const tooltip = document.getElementById("tooltip");
+  tooltip.style.display = "none";
 
   for (let p = 0; p < totalPages; p++) {
     const items = pageToAllocMap.get(p) || [];
@@ -1273,7 +1409,7 @@ function filterAllocations() {
     if (freeToggle === "hide" && item.kind === "unallocated") return false;
     if (freeToggle === "only" && item.kind !== "unallocated") return false;
 
-    if (platformFilter !== "ALL" && item.platform !== platformFilter && item.kind !== "unallocated") {
+    if (platformFilter !== "ALL" && item.platform !== platformFilter && item.kind !== "unallocated" && item.kind !== "pending") {
       return false;
     }
 
@@ -1323,13 +1459,18 @@ function renderTable() {
 
   tbody.innerHTML = filtered.map(item => {
     const isFree = item.kind === "unallocated";
+    const isPending = item.kind === "pending";
     let tagClass = item.status === "abandoned"
       ? "tag-game-abandoned"
       : item.status === "reserved" ? "tag-game-reserved" : "tag-game-allocated";
     if (item.kind === "system") tagClass = "tag-system";
     else if (item.kind === "scratchpad") tagClass = "tag-scratchpad";
     else if (item.kind === "utility") tagClass = "tag-utility";
-    else if (isFree) tagClass = "tag-free";
+    else if (isFree || isPending) tagClass = "tag-free";
+
+    const title = isPending
+      ? `<a href="https://github.com/${GITHUB_REPO}/pull/${item.pullNumber}">${item.title}</a>`
+      : item.title;
 
     const sourceLinks = item.urls.map((url, index) => {
       const label = item.urls.length > 1 ? `Source ${index + 1}` : "Source";
@@ -1353,9 +1494,9 @@ function renderTable() {
         <td class="code-cell address-range">${item.addressRange}</td>
         <td class="code-cell" style="color:var(--text-secondary);">${item.byteCount} B</td>
         <td><span class="tag ${tagClass}">${item.kind}</span></td>
-        <td style="color:var(--text-secondary); font-size:0.8rem;">${item.platform}</td>
+        <td style="color:var(--text-secondary); font-size:0.8rem;">${isPending ? "&mdash;" : item.platform}</td>
         <td class="title-cell">
-          ${item.title}
+          ${title}
           ${sourceMetadata}
           ${item.notes ? `<div class="note-text">Note: ${item.notes}</div>` : ''}
         </td>
@@ -1385,7 +1526,7 @@ function populateFooter() {
 function openReservationModal() {
   if (!allocationsReady) return;
   document.getElementById("reservation-modal").style.display = "flex";
-  updateModalYaml();
+  refreshPendingAllocations();
 }
 
 function closeReservationModal() {
@@ -1413,6 +1554,17 @@ function findFirstFreeSlot() {
 
 function updateModalYaml() {
   if (!allocationsReady) return;
+  if (pendingStatus !== "ready") {
+    const slotInput = document.getElementById("modal-assigned-slot");
+    slotInput.value = "";
+    slotInput.dataset.start = "";
+    slotInput.dataset.end = "";
+    document.getElementById("copy-yaml-button").disabled = true;
+    document.getElementById("modal-yaml-preview").textContent = pendingStatus === "loading"
+      ? "Checking open pull requests..."
+      : "Could not verify available slots. Reopen this helper to retry, or check open pull requests on GitHub.";
+    return;
+  }
   findFirstFreeSlot();
   const title = document.getElementById("modal-title").value.trim() || "My New Game";
   const dev = document.getElementById("modal-dev").value.trim() || "Author Name";

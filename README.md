@@ -86,8 +86,8 @@ On a SaveKey, the driver reads and stores that data within the existing
 
 ## Requesting or changing an allocation
 
-1. Check the [visual allocation map](https://atariage-community.github.io/savekey-allocation-list/allocations.html)
-  and open pull requests to see what is already in use or being requested.
+1. Use the [reservation helper](https://atariage-community.github.io/savekey-allocation-list/allocations.html?pg=helper)
+  to find a contiguous slot that is not already assigned or requested.
 2. Fork this repository to your own GitHub account.
 3. Create a branch in your fork.
 4. Edit **only `allocations.yaml`**.
@@ -96,6 +96,17 @@ On a SaveKey, the driver reads and stores that data within the existing
 
 GitHub Actions validates every pull request. Local validation is optional, but
 it can catch invalid or overlapping ranges before you push.
+
+The allocation map marks otherwise unassigned pages requested in open pull
+requests as **Pending PR** and links to the requests. The helper refreshes those
+claims when opened and excludes them from its suggestions. If GitHub cannot be
+reached, check [open pull requests](https://github.com/atariage-community/savekey-allocation-list/pulls?q=is%3Apr+is%3Aopen+base%3Amain)
+manually before choosing a slot.
+
+A suggestion does not hold a slot. Open your pull request promptly; a claim is
+pending while its pull request is open and confirmed only after merge. If two
+requests still claim the same unassigned pages, prefer the earliest valid
+request and ask the later contributor to pick another slot.
 
 If you are not comfortable using Git or creating a pull request, [open an
 issue](https://github.com/atariage-community/savekey-allocation-list/issues/new)
