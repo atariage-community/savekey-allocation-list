@@ -995,8 +995,8 @@ allocations:
     kind: game
     status: reserved
     pages:
-      start: 0x079
-      end: 0x079
+      start: 0x07C
+      end: 0x07C
     urls:
       - "https://woodgrain.taswegian.com/index.php?board=52.0"
     notes: "Slot reserved 2026/12/15"
