@@ -1007,7 +1007,16 @@ allocations:
       start: 0x072
       end: 0x073
     notes: "High scores: two difficulty tables of ten (initials + 6-digit score)"
-
+  
+  - title: "CheckersElf"
+    developer: "Andrew Davie"
+    platform: "Atari 2600"
+    kind: game
+    status: reserved
+    pages:
+      start: 0x074
+      end: 0x074
+  
   - title: "Get Lost"
     developer: "John K. Harvey"
     platform: "Atari 7800"
