@@ -514,6 +514,8 @@
       border-radius: 10px;
       max-width: 620px;
       width: 100%;
+      max-height: 100%;
+      overflow-y: auto;
       padding: 24px;
       box-shadow: 0 16px 40px rgba(0, 0, 0, 0.8);
     }
@@ -788,8 +790,10 @@
         A memory slot spans one or more 64-byte pages. A single-page slot is usually more than enough for a game; storing a high score often takes only a few bytes. Request more pages only if your game needs them.
       </p>
       <p style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 16px;">
-        Suggestions skip pages in the latest published list of pending reservations. A suggestion does not hold a slot; your request takes effect when its pull request is merged.
-        <a href="https://github.com/atariage-community/savekey-allocation-list/pulls?q=is%3Apr+is%3Aopen+base%3Amain" target="_blank" rel="noopener">Open pull requests</a>
+        Suggestions skip published pending reservations. Check <a href="https://github.com/atariage-community/savekey-allocation-list/pulls?q=is%3Apr+is%3Aopen+base%3Amain" target="_blank" rel="noopener">open pull requests</a> for newer claims before submitting. A suggestion does not hold a slot.
+      </p>
+      <p id="modal-pending-warning" role="status" style="font-size: 0.85rem; margin-bottom: 16px;" hidden>
+        <strong>Provisional slot:</strong> Pending reservations could not be loaded. This suggestion accounts for confirmed allocations only.
       </p>
       
       <div class="form-group">
@@ -820,6 +824,16 @@
           <label class="form-label">Suggested Slot (page range)</label>
           <input type="text" id="modal-assigned-slot" class="form-input code-cell" readonly />
         </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="modal-url">Project URL (optional)</label>
+        <input type="url" id="modal-url" class="form-input" placeholder="https://example.com/my-game" oninput="updateModalYaml()" />
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="modal-notes">Notes (optional)</label>
+        <textarea id="modal-notes" class="form-input" rows="2" oninput="updateModalYaml()"></textarea>
       </div>
 
       <label class="form-label">Generated YAML (Copy &amp; Append to allocations.yaml):</label>
@@ -855,7 +869,6 @@
 const GITHUB_REPO = "atariage-community/savekey-allocation-list";
 const LOCAL_PREVIEW = ["localhost", "127.0.0.1"].includes(window.location.hostname);
 const ALLOCATIONS_YAML_URL = LOCAL_PREVIEW ? "../allocations.yaml" : "./allocations.yaml";
-const PENDING_MAX_AGE_MS = 2 * 60 * 60 * 1000;
 const DEFAULT_PAGE_SIZE = 64;
 const DEFAULT_TOTAL_PAGES = 512;
 const GRID_COLUMNS = 32;
@@ -1086,9 +1099,8 @@ async function loadPendingAllocations() {
     fetchRegistryData("./pending-reservations.json", signal)
   ]);
   const snapshot = await response.json();
-  const age = Date.now() - Date.parse(snapshot?.generatedAt);
-  if (!Array.isArray(snapshot?.claims) || !Number.isFinite(age) || age > PENDING_MAX_AGE_MS) {
-    throw new Error("Pending reservation snapshot is missing, invalid, or out of date");
+  if (!Array.isArray(snapshot?.claims)) {
+    throw new Error("Pending reservation snapshot is invalid");
   }
 
   const totalPages = confirmed.total_pages || DEFAULT_TOTAL_PAGES;
@@ -1124,7 +1136,7 @@ function refreshPendingAllocations() {
   }).catch(error => {
     console.warn("Unable to load pending reservations:", error);
     pendingStatus = "unavailable";
-    status.textContent = "Pending reservation data is unavailable or out of date. The map shows confirmed allocations only.";
+    status.textContent = "Pending reservation data is unavailable. The map shows confirmed allocations only.";
     renderRegistry();
   }).finally(() => {
     pendingRefresh = null;
@@ -1481,7 +1493,7 @@ function renderTable() {
         <td class="title-cell">
           ${escapeHtml(item.title)}
           ${renderSourceMetadata(item)}
-          ${item.notes ? `<div class="note-text">Note: ${item.notes}</div>` : ''}
+          ${item.notes ? `<div class="note-text">Note: ${escapeHtml(item.notes)}</div>` : ''}
         </td>
         <td class="developer-cell">${escapeHtml(item.developer) || '&mdash;'}</td>
       </tr>
@@ -1537,43 +1549,52 @@ function findFirstFreeSlot() {
 
 function updateModalYaml() {
   if (!allocationsReady) return;
-  if (pendingStatus !== "ready") {
-    const slotInput = document.getElementById("modal-assigned-slot");
+  const slotInput = document.getElementById("modal-assigned-slot");
+  const copyButton = document.getElementById("copy-yaml-button");
+  const preview = document.getElementById("modal-yaml-preview");
+  document.getElementById("modal-pending-warning").hidden = pendingStatus !== "unavailable";
+  copyButton.disabled = true;
+  if (pendingStatus === "loading") {
     slotInput.value = "";
     slotInput.dataset.start = "";
     slotInput.dataset.end = "";
-    document.getElementById("copy-yaml-button").disabled = true;
-    document.getElementById("modal-yaml-preview").textContent = pendingStatus === "loading"
-      ? "Loading pending reservations..."
-      : "Could not verify available slots. Reopen this helper to retry, or check open pull requests on GitHub.";
+    preview.textContent = "Loading pending reservations...";
     return;
   }
   findFirstFreeSlot();
   const title = document.getElementById("modal-title").value.trim() || "My New Game";
   const dev = document.getElementById("modal-dev").value.trim() || "Author Name";
   const platform = document.getElementById("modal-platform").value;
-  const slotInput = document.getElementById("modal-assigned-slot");
+  const urlInput = document.getElementById("modal-url");
+  const url = urlInput.value.trim();
+  const notes = document.getElementById("modal-notes").value.trim();
   
   const hasSlot = slotInput.dataset.start !== "" && slotInput.dataset.end !== "";
-  document.getElementById("copy-yaml-button").disabled = !hasSlot;
   if (!hasSlot) {
-    document.getElementById("modal-yaml-preview").textContent = "No available range matches the requested number of pages.";
+    preview.textContent = "No available range matches the requested number of pages.";
+    return;
+  }
+  if (url && (!urlInput.validity.valid || !/^https?:\/\/[^/?#\\\s]/i.test(url))) {
+    preview.textContent = "Enter a valid project URL starting with https:// or http://, or leave it blank.";
     return;
   }
   const start = parseInt(slotInput.dataset.start, 10);
   const end = parseInt(slotInput.dataset.end, 10);
 
-  const yamlSnippet = 
-`  - title: "${title}"
-    developer: "${dev}"
-    platform: "${platform}"
+  let yamlSnippet =
+`  - title: ${JSON.stringify(title)}
+    developer: ${JSON.stringify(dev)}
+    platform: ${JSON.stringify(platform)}
     kind: game
     status: reserved
     pages:
       start: ${formatPageHex(start)}
       end: ${formatPageHex(end)}`;
+  if (url) yamlSnippet += `\n    urls:\n      - ${JSON.stringify(url)}`;
+  if (notes) yamlSnippet += `\n    notes: ${JSON.stringify(notes)}`;
 
-  document.getElementById("modal-yaml-preview").textContent = yamlSnippet;
+  preview.textContent = yamlSnippet;
+  copyButton.disabled = false;
 }
 
 function copyYamlToClipboard() {
