@@ -137,7 +137,7 @@ allocations:
     developer: "Greg Kennedy"
     platform: "Atari 2600"
     kind: game
-    status: reserved
+    status: abandoned
     pages:
       start: 0x00E
       end: 0x00E
@@ -175,7 +175,7 @@ allocations:
     developer: "Mark Ball"
     platform: "Atari 7800"
     kind: game
-    status: reserved
+    status: abandoned
     pages:
       start: 0x012
       end: 0x012
@@ -306,7 +306,7 @@ allocations:
   - title: "Dr.V.Dalek Berzerk"
     developer: "Michael Haas"
     kind: game
-    status: reserved
+    status: abandoned
     pages:
       start: 0x01D
       end: 0x01D
@@ -505,7 +505,7 @@ allocations:
     developer: "unknown"
     platform: "Atari 7800"
     kind: game
-    status: reserved
+    status: abandoned
     pages:
       start: 0x02F
       end: 0x02F
@@ -611,7 +611,7 @@ allocations:
     developer: "Mallard Season"
     platform: "Atari 2600"
     kind: game
-    status: reserved
+    status: abandoned
     pages:
       start: 0x03F
       end: 0x03F
