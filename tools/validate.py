@@ -86,8 +86,8 @@ def main():
             ok &= fail(f"{label}: start page is greater than end page")
             continue
 
-        for page in range(start, end + 1):
-            occupied_pages.add(page)
+        if status != "abandoned":
+            occupied_pages.update(range(start, end + 1))
 
         addresses = item.get("addresses")
         if addresses is None:
@@ -133,6 +133,8 @@ def main():
 
         for address_start, address_end in address_ranges:
             for address in range(address_start, address_end + 1):
+                if status == "abandoned":
+                    continue
                 if address in occupied_addresses:
                     ok &= fail(
                         f"overlap at address 0x{address:04X}: {label!r} conflicts with "

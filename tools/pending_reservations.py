@@ -19,6 +19,8 @@ def allocation_ranges(source, total_pages):
         raise ValueError("missing allocations list")
 
     for allocation in data["allocations"]:
+        if allocation.get("status") == "abandoned":
+            continue
         try:
             start = allocation["pages"]["start"]
             end = allocation["pages"]["end"]

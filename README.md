@@ -65,9 +65,9 @@ every page named in the `pages` range.
 A released ROM can be played from a multi-ROM cartridge; what matters is that
 the released software uses the allotted memory.
 
-An abandoned entry continues to protect its pages from reuse until maintainers
-explicitly free or reassign them. To make the pages available again, remove the
-abandoned entry; the visual allocation map will then show them as available.
+An abandoned entry is retained as historical context, but its pages are
+available for reuse and are not counted as allocated or reserved. The visual
+allocation map does not list abandoned entries as current allocations.
 
 ### Scratchpad pages
 

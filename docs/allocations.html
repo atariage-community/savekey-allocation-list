@@ -936,7 +936,10 @@ function processAllocations(rawYaml, pendingAllocations = []) {
   const totalPages = rawYaml.total_pages || DEFAULT_TOTAL_PAGES;
   const defaultPlatform = rawYaml.default_platform || "Atari 2600";
 
-  const rawAllocations = [...(rawYaml.allocations || []), ...pendingAllocations];
+  const rawAllocations = [
+    ...(rawYaml.allocations || []).filter((item) => item.status !== "abandoned"),
+    ...pendingAllocations
+  ];
   rawAllocations.sort((a, b) => {
     const pageDifference = a.pages.start - b.pages.start;
     if (pageDifference !== 0) return pageDifference;
