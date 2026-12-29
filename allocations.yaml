@@ -208,6 +208,15 @@ allocations:
       - "https://forums.atariage.com/topic/157421-dragon-attack-2600/page/2/#findComment-5882956"
     verified: "2026-08-31"
 
+  - title: "Short Circuit"
+    developer: "Dan Ludemann"
+    platform: "Atari 7800"
+    kind: game
+    status: reserved
+    pages:
+      start: 0x014
+      end: 0x015
+
   - title: "AtariVox Spell & Speak"
     developer: "Mike Saarna"
     platform: "Atari 2600"
