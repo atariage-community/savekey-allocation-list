@@ -1,9 +1,9 @@
 name: Publish allocation map
 
 on:
-  pull_request_target:
-    branches: [main]
-    types: [opened, synchronize, reopened, closed]
+  workflow_run:
+    workflows: [Validate allocation list]
+    types: [completed]
   push:
     branches: [main]
   workflow_dispatch:
@@ -13,7 +13,7 @@ permissions: {}
 concurrency:
   group: >-
     ${{ (github.ref == 'refs/heads/main' &&
-         (github.event_name != 'pull_request_target' || !github.event.pull_request.merged))
+         (github.event_name != 'workflow_run' || github.event.workflow_run.event == 'pull_request'))
         && 'allocation-pages' || format('allocation-pages-skip-{0}', github.run_id) }}
   cancel-in-progress: false
 
@@ -21,7 +21,7 @@ jobs:
   build:
     if: >-
       github.ref == 'refs/heads/main' &&
-      (github.event_name != 'pull_request_target' || !github.event.pull_request.merged)
+      (github.event_name != 'workflow_run' || github.event.workflow_run.event == 'pull_request')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
