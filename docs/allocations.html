@@ -512,9 +512,9 @@
       background: var(--bg-surface);
       border: 1px solid var(--border-color);
       border-radius: 10px;
-      max-width: 620px;
+      max-width: 760px;
       width: 100%;
-      max-height: 100%;
+      max-height: calc(100vh - 32px);
       overflow-y: auto;
       padding: 24px;
       box-shadow: 0 16px 40px rgba(0, 0, 0, 0.8);
@@ -572,6 +572,41 @@
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 12px;
+    }
+
+    .modal-actions {
+      position: sticky;
+      bottom: -24px;
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      margin: 16px -24px -24px;
+      padding: 12px 24px 24px;
+      background: var(--bg-surface);
+      border-top: 1px solid var(--border-subtle);
+      z-index: 2;
+    }
+
+    @media (max-width: 640px) {
+      .modal-content {
+        max-width: none;
+        padding: 16px;
+      }
+
+      .form-row {
+        grid-template-columns: 1fr;
+        gap: 0;
+      }
+
+      .modal-actions {
+        margin: 16px -16px -16px;
+        padding: 12px 16px 16px;
+      }
+
+      .modal-actions .btn {
+        flex: 1;
+        text-align: center;
+      }
     }
 
     .yaml-preview {
@@ -789,9 +824,6 @@
       <p style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 16px;">
         A memory slot spans one or more 64-byte pages. A single-page slot is usually more than enough for a game; storing a high score often takes only a few bytes. Request more pages only if your game needs them.
       </p>
-      <p style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 16px;">
-        Suggestions skip published pending reservations. Check <a href="https://github.com/atariage-community/savekey-allocation-list/pulls?q=is%3Apr+is%3Aopen+base%3Amain" target="_blank" rel="noopener">open pull requests</a> for newer claims before submitting. A suggestion does not hold a slot.
-      </p>
       <p id="modal-pending-warning" role="status" style="font-size: 0.85rem; margin-bottom: 16px;" hidden>
         <strong>Provisional slot:</strong> Pending reservations could not be loaded. This suggestion accounts for confirmed allocations only.
       </p>
@@ -839,7 +871,7 @@
       <label class="form-label">Generated YAML (Copy &amp; Append to allocations.yaml):</label>
       <div class="yaml-preview" id="modal-yaml-preview" aria-live="polite"></div>
 
-      <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px;">
+      <div class="modal-actions">
         <button id="copy-yaml-button" class="btn btn-secondary" onclick="copyYamlToClipboard()" disabled>Copy YAML</button>
         <a class="btn btn-primary" href="https://github.com/atariage-community/savekey-allocation-list/edit/main/allocations.yaml" target="_blank" rel="noopener">
           Edit on GitHub &rarr;
