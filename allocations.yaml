@@ -1052,12 +1052,13 @@ allocations:
     developer: "Nick Wilton"
     platform: "Atari 2600"
     kind: game
-    status: reserved
+    status: allocated
     pages:
       start: 0x07D
       end: 0x07D
     urls:
       - "https://github.com/NickWilton/Backfill-Atari2600"
+      - "https://github.com/NickWilton/Backfill-Atari2600/releases/tag/v2.0"
     notes: "Best score and level (9 bytes)."
 
   - title: "Scratchpad"
