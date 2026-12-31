@@ -1048,6 +1048,18 @@ allocations:
       - "https://woodgrain.taswegian.com/index.php?board=52.0"
     notes: "Slot reserved 2026/12/15. Fixed."
 
+  - title: "Backfill"
+    developer: "Nick Wilton"
+    platform: "Atari 2600"
+    kind: game
+    status: reserved
+    pages:
+      start: 0x07D
+      end: 0x07D
+    urls:
+      - "https://github.com/NickWilton/Backfill-Atari2600"
+    notes: "Best score and level (9 bytes)."
+
   - title: "Scratchpad"
     kind: scratchpad
     status: allocated
